@@ -18,6 +18,8 @@ CLI_KEYS = {
     'matrix_goal_count', 'goal_block_size', 'consistency_weight', 'mesh_data',
     'mesh_model', 'eval_interval', 'eval_episodes', 'checkpoint_interval',
     'log_interval', 'resume', 'benchmark_steps', 'warmup_steps', 'allow_cpu',
+    'optimizer', 'adam_lr', 'muon_lr', 'aux_lr', 'muon_momentum', 'muon_ns_steps',
+    'muon_ns_dtype', 'weight_decay',
 }
 BOOL_KEYS = {'resume', 'allow_cpu'}
 

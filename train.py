@@ -112,6 +112,10 @@ def build_config(args):
     config["batch_size"] = args.batch_size
     config["actor_hidden_dims"] = (args.width,) * args.depth
     config["value_hidden_dims"] = (args.width,) * args.depth
+    for key in ("optimizer", "muon_lr", "aux_lr", "muon_momentum", "muon_ns_steps",
+                "muon_ns_dtype", "weight_decay"):
+        config[key] = getattr(args, key)
+    config["lr"] = args.adam_lr
     if "pe_type" in config:
         # All comparisons use the same RPG actor; flow rejection would add a
         # critic-dependent evaluation policy and confound the critic ablation.
@@ -127,6 +131,20 @@ def build_config(args):
         config["consistency_weight"] = args.consistency_weight if args.method == "transitive" else 0.0
         config["ground_consecutive"] = True
     return getattr(module, METHOD_CLASSES[args.method]), config
+
+
+def optimizer_audit(params, config):
+    """Record actual tensor groups, including ensemble biases and frozen teachers."""
+    import jax
+    from utils.optimizers import parameter_labels
+    labels = parameter_labels(params, config)
+    groups = {}
+    for (path, parameter), label in zip(jax.tree_util.tree_flatten_with_path(params)[0],
+                                       jax.tree_util.tree_leaves(labels)):
+        group = groups.setdefault(label, {"parameters": 0, "tensors": []})
+        group["parameters"] += int(np.prod(parameter.shape))
+        group["tensors"].append({"path": jax.tree_util.keystr(path), "shape": list(parameter.shape)})
+    return {"optimizer": config["optimizer"], "groups": groups}
 
 
 class AsyncEvaluator:
@@ -268,6 +286,14 @@ def parser():
         result.add_argument("--" + key, type=int, default=default)
     result.add_argument("--consistency_weight", type=float, default=0.1)
     result.add_argument("--actor_bc_weight", type=float, default=1.0)
+    result.add_argument("--optimizer", choices=("muon", "adam"), default="muon")
+    result.add_argument("--muon_lr", type=float, default=0.02)
+    result.add_argument("--aux_lr", type=float, default=3e-4)
+    result.add_argument("--adam_lr", type=float, default=3e-4)
+    result.add_argument("--muon_momentum", type=float, default=0.95)
+    result.add_argument("--muon_ns_steps", type=int, default=5)
+    result.add_argument("--muon_ns_dtype", choices=("bfloat16", "float32"), default="bfloat16")
+    result.add_argument("--weight_decay", type=float, default=0.0)
     result.add_argument("--resume", action="store_true")
     result.add_argument("--allow_cpu", action="store_true")
     return result
@@ -291,6 +317,15 @@ def validate_arguments(args):
         raise ValueError("--batch_size must be divisible by --mesh_data")
     if args.method in ("dual", "transitive") and args.matrix_goal_count > args.batch_size:
         raise ValueError("--matrix_goal_count cannot exceed --batch_size")
+    for key in ("muon_lr", "aux_lr", "adam_lr"):
+        if not np.isfinite(getattr(args, key)) or getattr(args, key) <= 0:
+            raise ValueError(f"--{key} must be finite and positive")
+    if not np.isfinite(args.muon_momentum) or not 0 <= args.muon_momentum < 1:
+        raise ValueError("--muon_momentum must lie in [0, 1)")
+    if args.muon_ns_steps < 1:
+        raise ValueError("--muon_ns_steps must be positive")
+    if not np.isfinite(args.weight_decay) or args.weight_decay < 0:
+        raise ValueError("--weight_decay must be finite and nonnegative")
 
 
 def run(args):
@@ -355,6 +390,7 @@ def run(args):
         manifest = {"arguments": vars(args), "agent": config_json, "datasets": dataset_manifest,
                     "jax_version": jax.__version__, "device_kinds": [d.device_kind for d in jax.devices()]}
         atomic_json(output / "config.json", manifest)
+        atomic_json(output / "optimizer_audit.json", optimizer_audit(agent.network.params, config_json))
         atomic_json(output / "status.json", {"status": "running", "step": start_step, "pid": os.getpid()})
         agent = place_state(agent, mesh)
         expected_evals = previous.get("extra", {}).get("evaluation_steps", []) if args.resume else []

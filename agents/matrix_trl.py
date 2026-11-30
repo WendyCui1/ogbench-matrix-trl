@@ -10,7 +10,7 @@ import copy
 import flax
 import jax
 import jax.numpy as jnp
-import optax
+from utils.optimizers import make_optimizer
 
 from agents.trl import TRLAgent, get_config as trl_config
 from utils.flax_utils import ModuleDict, TrainState
@@ -214,7 +214,7 @@ class MatrixTRLAgent(TRLAgent):
         params = model.init(init_rng, critic=(observations, goals, actions),
                             target_critic=(observations, goals, actions), actor=actor_inputs)["params"]
         params["modules_target_critic"] = params["modules_critic"]
-        network = TrainState.create(model, params, tx=optax.adam(config["lr"]))
+        network = TrainState.create(model, params, tx=make_optimizer(params, config))
         config["action_dim"] = action_dim
         return cls(rng=rng, network=network, config=flax.core.freeze(config))
 

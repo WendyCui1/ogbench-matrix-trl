@@ -96,6 +96,7 @@ class ExperimentScriptTests(unittest.TestCase):
                        {'type': 'evaluation', 'step': 100, 'success': .75, 'evaluation_seconds': 3}]
             (run / 'metrics.jsonl').write_text('\n'.join(json.dumps(r) for r in records))
             (run / 'status.json').write_text(json.dumps({'status': 'complete', 'evaluations_complete': True}))
+            (run / 'config.json').write_text(json.dumps({'agent': {'lr': 3e-4}}))
             rows = summarize(root / 'runs', root / 'summary')
             self.assertEqual(rows[0]['success'], .75)
             with (root / 'summary' / 'summary.csv').open() as stream:
@@ -145,6 +146,7 @@ class ExperimentScriptTests(unittest.TestCase):
                 records = [{'type': 'training', 'step': 100, 'training_seconds': 20},
                            {'type': 'evaluation', 'step': 100, 'success': .75 if seed == 0 else .01}]
                 (run / 'metrics.jsonl').write_text('\n'.join(json.dumps(r) for r in records))
+                (run / 'config.json').write_text(json.dumps({'agent': {'lr': 3e-4}}))
                 if status:
                     (run / 'status.json').write_text(json.dumps(status))
             rows = summarize(root / 'runs', root / 'summary')
@@ -153,6 +155,27 @@ class ExperimentScriptTests(unittest.TestCase):
             report = json.loads((root / 'summary' / 'report.json').read_text())
             self.assertEqual(len(report['skipped_runs']), 4)
             self.assertTrue(report['missing_runs'])
+
+    def test_summary_never_merges_different_optimizer_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for seed, config in enumerate(({'lr': 3e-4},
+                    {'optimizer': 'muon', 'muon_lr': .02, 'aux_lr': 3e-4},
+                    {'optimizer': 'muon', 'muon_lr': .01, 'aux_lr': 3e-4})):
+                run = root / 'runs' / ENVS[0] / 'dual' / f'seed_{seed}'
+                run.mkdir(parents=True)
+                (run / 'status.json').write_text(json.dumps({'status': 'complete', 'evaluations_complete': True}))
+                (run / 'config.json').write_text(json.dumps({'agent': config}))
+                records = [{'type': 'training', 'step': 100, 'training_seconds': 20},
+                           {'type': 'evaluation', 'step': 100, 'success': seed / 2}]
+                (run / 'metrics.jsonl').write_text('\n'.join(json.dumps(r) for r in records))
+            summarize(root / 'runs', root / 'summary')
+            with (root / 'summary' / 'summary.csv').open() as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 3)
+            self.assertEqual({r['optimizer'] for r in rows}, {'adam', 'muon'})
+            self.assertEqual({r['seeds_observed'] for r in rows}, {'1'})
+            self.assertEqual(len({r['optimizer_config_sha256'] for r in rows}), 3)
 
     def test_audit_rejects_declared_devices_without_array_placement(self):
         with self.assertRaises(ValueError):

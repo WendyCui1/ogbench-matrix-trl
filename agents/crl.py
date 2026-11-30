@@ -5,6 +5,7 @@ import jax
 import jax.numpy as jnp
 import ml_collections as mlc
 import optax
+from utils.optimizers import make_optimizer, optimizer_defaults
 
 from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
 from utils.networks import GCActor, GCBilinearValue
@@ -175,8 +176,8 @@ class CRLAgent(flax.struct.PyTreeNode):
         network_args = {k: v[1] for k, v in network_info.items()}
 
         network_def = ModuleDict(networks)
-        network_tx = optax.adam(learning_rate=config["lr"])
         network_params = network_def.init(init_rng, **network_args)["params"]
+        network_tx = make_optimizer(network_params, config)
         network = TrainState.create(network_def, network_params, tx=network_tx)
 
         return cls(rng, network=network, config=flax.core.FrozenDict(**config))
@@ -210,4 +211,5 @@ def get_config():
             ),
         )
     )
+    config.update(optimizer_defaults())
     return config

@@ -11,6 +11,12 @@
 
 实验固定为 `antmaze-large-navigate-v0`、`cube-double-play-v0`，种子 0/1/2，每次 100 万次全局更新。完整方法、假设及比较限制见 [EXPERIMENT.md](EXPERIMENT.md)。上游说明保留在 [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md)，沿用 [MIT 许可](LICENSE.md)。
 
+四种方法默认统一使用 **Muon + 辅助 AdamW**：隐藏 Dense 矩阵用 Muon；偏置、LayerNorm 和输出投影用 AdamW；target critic 与固定 oracle teacher 不参与优化器更新。双 critic 的每个 ensemble 成员分别正交化，二维 ensemble bias 不会误入 Muon。`optimizer_audit.json` 列出实际参数分组。
+
+默认 Muon 学习率 0.02、动量 0.95、Nesterov、5 次 Newton–Schulz，辅助 AdamW 学习率 0.0003、betas=(0.9,0.95)、epsilon=1e-8，两组 weight decay 均为 0。NS 使用 BF16，参数与动量保留 FP32；可用 `--muon_ns_dtype float32` 做数值检查。这些是统一起始配置，尚未在 OGBench 调优。采用 [Muon 作者的更新规则](https://github.com/KellerJordan/Muon)，在固定 Optax 版本上提供兼容实现，无需升级依赖。
+
+Muon 作用于跨设备的完整逻辑矩阵，JAX 负责所需通信；不能把两张卡上的矩阵碎片分别正交化。额外矩阵运算与通信可能改变吞吐，**更新到 Muon 后必须使用新的标定和训练输出目录**，旧 Adam checkpoint 不可直接续训为 Muon。保留 `--optimizer adam --adam_lr 0.0003` 用于显式对照。
+
 ## 联网服务器安装
 
 需要 Linux x86_64、Python 3.11、兼容 CUDA 12 的 NVIDIA 驱动，以及 MuJoCo 所需的系统共享库。固定组合为 JAX 0.4.35 / jaxlib 0.4.34（CUDA extra 的版本要求）、Flax 0.10.2、Optax 0.2.4、OGBench 1.2.0。离线 wheel 包不包含 Python、驱动、glibc 或系统 EGL/OpenGL 库。只运行状态型任务且不录视频；系统环境应先具备 MuJoCo 的导入条件。
@@ -92,7 +98,7 @@ python -m scripts.summarize --input_dir outputs/quality --output_dir results/qua
 
 队列仅跳过同时具有 `supervisor_success.json` 的作业；该记录在 runtime 完成、八设备审计和监控均通过后写入。若训练已经结束但监控或审计失败，重新运行会明确停止，而不会静默跳过；应检查失败证据并换新输出目录重新验证。
 
-汇总产生 `learning_curves.csv`、`summary.csv` 和 `report.json`，报告各 seed 的成功率、步数、训练秒数及 8×训练秒数换算的 GPU-hours。均值和样本标准差只使用已完成的 seed，缺失 seed 保持可见；这些时间包括数据采样和循环开销，不包含初始编译或末尾评估排空，**不是已测 FLOPs**。
+汇总产生 `learning_curves.csv`、`summary.csv` 和 `report.json`，报告各 seed 的成功率、步数、训练秒数及 8×训练秒数换算的 GPU-hours。优化器及超参数哈希写入 CSV，具体设置写入 report；Adam/Muon 或不同优化器设置分别统计。均值和样本标准差只使用训练、评估和配置记录齐全的 seed，缺失 seed 保持可见；这些时间包括数据采样和循环开销，不包含初始编译或末尾评估排空，**不是已测 FLOPs**。
 
 ## 本地正确性验证
 

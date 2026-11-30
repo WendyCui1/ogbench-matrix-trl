@@ -76,7 +76,7 @@ def stage_source(destination):
     if root.is_relative_to(destination):
         raise ValueError('Source staging destination cannot contain or equal the source root.')
     allowed_directories = {'agents', 'utils', 'envs', 'scripts', 'configs', 'docs', 'tests'}
-    allowed_names = {'train.py', 'main.py', 'evaluate_checkpoint.py', 'README.md', 'EXPERIMENT.md', 'LICENSE.md', '.gitignore'}
+    allowed_names = {'train.py', 'main.py', 'evaluate_checkpoint.py', 'README.md', 'EXPERIMENT.md', 'LICENSE.md', '.gitignore', 'pytest.ini'}
     candidates = [root / name for name in allowed_names]
     candidates.extend(root.glob('requirements*.txt'))
     # Only enter approved roots. Prune even approved descendants when they are

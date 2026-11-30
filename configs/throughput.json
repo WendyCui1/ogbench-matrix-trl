@@ -16,5 +16,13 @@
   "eval_episodes": 50,
   "checkpoint_interval": 100000,
   "log_interval": 100,
-  "warmup_steps": 20
+  "warmup_steps": 20,
+  "optimizer": "muon",
+  "muon_lr": 0.02,
+  "aux_lr": 0.0003,
+  "adam_lr": 0.0003,
+  "muon_momentum": 0.95,
+  "muon_ns_steps": 5,
+  "muon_ns_dtype": "bfloat16",
+  "weight_decay": 0.0
 }

@@ -29,6 +29,10 @@
 
 相同宽深的单塔与双塔参数量不同，CRL 的全局 B×B 对比矩阵与 Transitive 的 B×G×K 候选计算也不同。不得称它们为严格同参数量或同 FLOPs 实验。本阶段采用同架构消融 + 共同容量配置 + 相同步数和实测时间双坐标来报告结果。更强结论需要后续参数预算匹配和 profiler FLOPs 分析。
 
+按实验要求，四方法统一改为 Muon 混合优化器。隐藏层 Dense kernel 使用 Muon，偏置/归一化及各输出头使用 AdamW，target/oracle teacher 仅保留其显式更新规则。actor 的 `actor_net` 全部属于隐藏层；`mean_net`/`log_std_net`/`logit_net`、critic 的最终标量层，以及 phi/psi 的最终表示投影属于输出头。这是针对当前 MLP 的明确参数分组约定，具体张量记录于 `optimizer_audit.json`。
+
+Muon 使用作者的无偏差修正动量公式 `m = 0.95*m + 0.05*g; h = 0.05*g + 0.95*m`，对每个完整矩阵做 5 次 quintic Newton–Schulz。Flax kernel 为 `[in,out]`，形状系数为 `sqrt(max(1,out/in))`；ensemble 的 `[E,in,out]` 沿 E 分别处理，不合并成一张矩阵。NS 默认 BF16，动量与参数 FP32。Muon lr=0.02，辅助 AdamW lr=0.0003、betas=(0.9,0.95)、epsilon=1e-8，weight decay=0；这些值不是调优结果。换优化器会改变实验定义和通信成本，应重新标定，不能与旧 Adam 结果混合汇总或续用其 optimizer state。
+
 | Profile | 隐藏层 | 全局 batch | latent | mesh | K / bridge block | G / goal block |
 | --- | --- | --- | --- | --- | --- | --- |
 | quality | 512×3 | 1024 | 512 | 8 data×1 model | 128 / 16 | 256 / 32 |
@@ -53,3 +57,4 @@
 - [TRL 上游代码的固定基准提交](https://github.com/aoberai/trl/tree/adfec6f2493146bca268f08feaf571765534cc03)：`adfec6f2493146bca268f08feaf571765534cc03`。本仓库基于该源码快照，保留其许可及上游文件。
 - [OGBench 官方项目](https://github.com/seohongpark/ogbench)；数据来源为 [Berkeley OGBench 数据站](https://rail.eecs.berkeley.edu/datasets/ogbench/)。
 - [JAX 安装说明](https://docs.jax.dev/en/latest/installation.html) 与 [JAX sharding 文档](https://docs.jax.dev/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html)。
+- [Muon 作者实现与参数分组说明](https://github.com/KellerJordan/Muon)；[Optax Muon 对 Flax 矩阵方向的说明](https://github.com/google-deepmind/optax/blob/main/optax/contrib/_muon.py)。本仓库在既有依赖版本上实现作者的无动量偏差修正规则，辅助 AdamW epsilon 保留为 1e-8。

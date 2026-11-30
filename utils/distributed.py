@@ -21,7 +21,7 @@ def create_mesh(data: int, model: int, *, allow_cpu=False):
 
 
 def state_sharding(value, mesh):
-    """Shard floating parameter/Adam matrices, replicate vectors, counters and RNG."""
+    """Shard floating parameter/optimizer matrices, replicate vectors, counters and RNG."""
     shape = np.shape(value)
     dtype = getattr(value, "dtype", np.asarray(value).dtype if not hasattr(value, "dtype") else None)
     spec = [None] * len(shape)
