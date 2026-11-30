@@ -1,0 +1,16 @@
+# Python 3.11; constrained JAX 0.4.35 ecosystem (CPU and CUDA share this file).
+numpy==1.26.4
+scipy==1.14.1
+flax==0.10.2
+optax==0.2.4
+chex==0.1.88
+orbax-checkpoint==0.10.2
+distrax==0.1.5
+tensorflow-probability==0.24.0
+ml-collections==1.0.0
+ogbench==1.2.0
+gymnasium==0.29.1
+mujoco==3.2.7
+dm-control==1.0.27
+tqdm==4.67.1
+pytest==8.3.4

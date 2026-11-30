@@ -1,0 +1,6 @@
+# Optional dependencies ONLY for upstream main.py and video logging.
+# New train.py / scripts do not need these packages.
+-r requirements.txt
+wandb==0.18.7
+matplotlib==3.9.3
+moviepy==1.0.3

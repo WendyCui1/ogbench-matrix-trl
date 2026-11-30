@@ -1,0 +1,20 @@
+{
+  "steps": 1000000,
+  "batch_size": 1024,
+  "width": 512,
+  "depth": 3,
+  "latent_dim": 512,
+  "num_bridges": 128,
+  "bridge_block_size": 16,
+  "matrix_goal_count": 256,
+  "goal_block_size": 32,
+  "consistency_weight": 1.0,
+  "actor_bc_weight": 1.0,
+  "mesh_data": 8,
+  "mesh_model": 1,
+  "eval_interval": 100000,
+  "eval_episodes": 50,
+  "checkpoint_interval": 100000,
+  "log_interval": 100,
+  "warmup_steps": 20
+}
